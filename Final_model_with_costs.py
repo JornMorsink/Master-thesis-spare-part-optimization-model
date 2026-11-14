@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="optimize"):
+def run_metric_model_final_costs(df_data, scenario="toy"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -16,7 +16,7 @@ def run_metric_model_final_costs(df_data, scenario="optimize"):
 #Initialize model parameters
 
     #budget constraint
-    C = 258000  # Annual budget for optimized scenarios; not enforced for baseline
+    C = 5000  # Annual budget for optimized scenarios; not enforced for baseline
 
 #-------------------------------------------------------------------
 #2. LOAD INPUT DATA
