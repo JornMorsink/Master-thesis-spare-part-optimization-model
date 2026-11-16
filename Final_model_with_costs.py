@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="toy"):
+def run_metric_model_final_costs(df_data, scenario="current"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -16,7 +16,7 @@ def run_metric_model_final_costs(df_data, scenario="toy"):
 #Initialize model parameters
 
     #budget constraint
-    C = 5000  # Annual budget for optimized scenarios; not enforced for baseline
+    C = 250000  # Annual budget for optimized scenarios; not enforced for baseline
 
 #-------------------------------------------------------------------
 #2. LOAD INPUT DATA
@@ -675,8 +675,18 @@ def run_metric_model_final_costs(df_data, scenario="toy"):
         availability = 1.0
 
         for i in P:
+            weighted_ebo = WeightedEBO_ij[(i, j)]
+
+            emergency_pipeline = (
+                lambda_ij[(i, j)]
+                * theta_ij[(i, j)]
+                * E_j[j]
+            )
+
             component_availability = max(
-                0.0, 1.0 - EBO_ij[(i, j)] / (n_machines * Z_i[i])
+                0.0,
+                1.0 - (weighted_ebo + emergency_pipeline)
+                / (n_machines * Z_i[i])
             )
 
             availability *= component_availability ** Z_i[i]
