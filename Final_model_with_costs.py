@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="current"):
+def run_metric_model_final_costs(df_data, scenario="toy"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -16,7 +16,7 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #Initialize model parameters
 
     #budget constraint
-    C = 250000  # Annual budget for optimized scenarios; not enforced for baseline
+    C = 5000  # Annual budget for optimized scenarios; not enforced for baseline
 
 #-------------------------------------------------------------------
 #2. LOAD INPUT DATA
@@ -31,18 +31,18 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #demad fractions for locations j
     f_j = {
         0: 1,               #this is VSM
-        1: 0.2009,          #this is virtual hub in Rijssen
+        1: 0.1111,          #this is virtual hub in Rijssen
         2: 0.7991,          #this is VUSA
-        3: 0.0,          #this is the regional hub in UK
-        4: 0.0         #this is the regional hub in UAE
+        3: 0.0556,          #this is the regional hub in UK
+        4: 0.0342         #this is the regional hub in UAE
     }
 
     #Transportation lead time data:
     O_j = {  
         1: 0.0027, #this is virtual hub in Rijssen 
-        2: 0.1346, #this is VUSA 
+        2: 0.1342, #this is VUSA 
         3: 0.0110, #this is the regional hub in UK 
-        4: 0.1346  #this is the regional hub in UAE 
+        4: 0.1342  #this is the regional hub in UAE 
     } 
 
     #Emergency shipment lead time data:

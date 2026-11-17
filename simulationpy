@@ -37,9 +37,9 @@ from collections import deque
 # ============================================================
 HUB_NAMES = ["VUSA", "UK hub", "UAE hub", "Virtual hub"]
 DEMAND_SHARE = [0.7991, 0.0556, 0.0342, 0.1111]
-REGULAR_LEAD_TIME = [49.0, 3.0, 49.0, 0.25]    # O_j: depot -> hub (days)
-LAMBDA_TOTAL = 0.5                              # parts/day
-DEPOT_LEAD_TIME = 30.0                          # T0: supplier -> depot (days)
+REGULAR_LEAD_TIME = [0.1342, 0.0110, 0.1342, 0.0027]    # O_j: depot -> hub (days)
+LAMBDA_TOTAL = 182.5                              # parts/day
+DEPOT_LEAD_TIME = 0.0821918                          # T0: supplier -> depot (days)
 HUB_BASE_STOCK = [10, 1, 1, 4]                  # S_j
 
 
