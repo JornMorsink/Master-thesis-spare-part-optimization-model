@@ -31,10 +31,10 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #demad fractions for locations j
     f_j = {
         0: 1,               #this is VSM
-        1: 0.1111,          #this is virtual hub in Rijssen
+        1: 0.2009,          #this is virtual hub in Rijssen
         2: 0.7991,          #this is VUSA
-        3: 0.0556,          #this is the regional hub in UK
-        4: 0.0342         #this is the regional hub in UAE
+        3: 0.0,          #this is the regional hub in UK
+        4: 0.0         #this is the regional hub in UAE
     }
 
     #Transportation lead time data:
