@@ -37,10 +37,14 @@ from collections import deque
 # ============================================================
 HUB_NAMES = ["VUSA", "UK hub", "UAE hub", "Virtual hub"]
 DEMAND_SHARE = [0.7991, 0.0556, 0.0342, 0.1111]
-REGULAR_LEAD_TIME = [0.1342, 0.0110, 0.1342, 0.0027]    # O_j: depot -> hub (days)
-LAMBDA_TOTAL = 182.5                              # parts/day
-DEPOT_LEAD_TIME = 0.0821918                          # T0: supplier -> depot (days)
+REGULAR_LEAD_TIME = [0.1342, 0.0110, 0.1342, 0.0027]    # O_j: depot -> hub (years)
+LAMBDA_TOTAL = 182.5                              # parts/year
+DEPOT_LEAD_TIME = 0.0821918                          # T0: supplier -> depot (years)
 HUB_BASE_STOCK = [10, 1, 1, 4]                  # S_j
+
+# Simulation horizon (years, same time unit as all inputs above)
+SIM_DURATION = 500.0                             # ~91,000 demands per replication
+SIM_WARMUP = 50.0
 
 
 # ============================================================
@@ -118,7 +122,7 @@ _DEMAND, _HUB_ARRIVAL, _SUPPLY_ARRIVAL = 0, 1, 2
 
 
 def run_simulation(lam, reg_lt, S, T0, s0, Q=1,
-                   duration=20_000.0, warmup=2_000.0, seed=42):
+                   duration=SIM_DURATION, warmup=SIM_WARMUP, seed=42):
     if warmup >= duration:
         raise ValueError("warmup must be smaller than duration")
     rng = random.Random(seed)
@@ -147,11 +151,8 @@ def run_simulation(lam, reg_lt, S, T0, s0, Q=1,
         seq += 1
         heapq.heappush(q, (t, seq, kind, x))
 
-    for j in range(J):
-        t = rng.expovariate(lam[j])
-        while t <= duration:
-            sched(t, _DEMAND, j)
-            t += rng.expovariate(lam[j])
+    for j in range(J):                    # first demand per hub; the next is scheduled on arrival
+        sched(rng.expovariate(lam[j]), _DEMAND, j)
 
     def accumulate(t):
         nonlocal last, depot_up_t, depot_bo_area
@@ -191,6 +192,7 @@ def run_simulation(lam, reg_lt, S, T0, s0, Q=1,
 
         if kind == _DEMAND:
             j = x
+            sched(t + rng.expovariate(lam[j]), _DEMAND, j)
             if active:
                 dem[j] += 1
             if N[j] < S[j]:                       # case 1: local fill
@@ -254,9 +256,9 @@ def run_replications(n_reps=8, base_seed=1000, **kw):
 # ============================================================
 def compare(hub=0, Q=1, S0_values=(5, 8, 11, 14, 17, 21, 26, 30), n_reps=8):
     lam = [LAMBDA_TOTAL * s for s in DEMAND_SHARE]
-    print(f"\n=== {HUB_NAMES[hub]} | depot (s,Q), Q={Q} | lam_total={LAMBDA_TOTAL}/day, T0={DEPOT_LEAD_TIME} d ===")
+    print(f"\n=== {HUB_NAMES[hub]} | depot (s,Q), Q={Q} | lam_total={LAMBDA_TOTAL}/yr, T0={DEPOT_LEAD_TIME} yr ===")
     print("EBO0 variants: TOT = Poisson(lam_total*T0) (eq. 3.3)   REG = Poisson(m0*T0) (sentence under eq. 4.17)\n")
-    print(f"{'s':>3} | {'beta_0 (depot up)':^17} | {'W (days)':^25} | {'beta_j (hub fill)':^22} | {'theta_j':^43}")
+    print(f"{'s':>3} | {'beta_0 (depot up)':^17} | {'W (years)':^25} | {'beta_j (hub fill)':^22} | {'theta_j':^43}")
     print(f"{'':>3} | {'THESIS':>8}{'SIM':>8}  | {'TOT':>7}{'REG':>8}{'SIM':>8}  | {'TOT':>7}{'REG':>7}{'SIM':>8}  | "
           f"{'TOT':>7}{'REG':>7}{'SIM':>8}{'+-hw':>7}{'err% TOT':>9}")
     for S0 in S0_values:
@@ -277,8 +279,7 @@ def compare(hub=0, Q=1, S0_values=(5, 8, 11, 14, 17, 21, 26, 30), n_reps=8):
 if __name__ == "__main__":
     compare(hub=0, Q=1)      # VUSA
     compare(hub=1, Q=1)      # UK hub
-    compare(hub=2, Q=1)      # UK hub
-
+    compare(hub=2, Q=1)      # UAE hub
 
 
 

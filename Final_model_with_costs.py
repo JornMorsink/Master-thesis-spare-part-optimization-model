@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="toy"):
+def run_metric_model_final_costs(df_data, scenario="current"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -16,7 +16,7 @@ def run_metric_model_final_costs(df_data, scenario="toy"):
 #Initialize model parameters
 
     #budget constraint
-    C = 5000  # Annual budget for optimized scenarios; not enforced for baseline
+    C = 258300  # Annual budget for optimized scenarios; not enforced for baseline
 
 #-------------------------------------------------------------------
 #2. LOAD INPUT DATA
@@ -31,10 +31,10 @@ def run_metric_model_final_costs(df_data, scenario="toy"):
 #demad fractions for locations j
     f_j = {
         0: 1,               #this is VSM
-        1: 0.1111,          #this is virtual hub in Rijssen
+        1: 0.2009,          #this is virtual hub in Rijssen
         2: 0.7991,          #this is VUSA
-        3: 0.0556,          #this is the regional hub in UK
-        4: 0.0342         #this is the regional hub in UAE
+        3: 0.0,          #this is the regional hub in UK
+        4: 0.0         #this is the regional hub in UAE
     }
 
     #Transportation lead time data:
@@ -270,22 +270,22 @@ def run_metric_model_final_costs(df_data, scenario="toy"):
     # Initialize inventory levels
     #Initializing the inventory levels and setting them to zero
     depot_stock = [
-        17, 21, 2, 2, 9, 4, 17, 37, 55, 26,
+        0, 17, 21, 2, 2, 9, 4, 17, 37, 55, 26,
         10, 14, 76, 22, 4, 11, 12, 19, 5, 55,
         53, 50, 60, 83, 65, 1, 4, 12, 4, 54,
         18, 24, 10, 27, 92, 101, 1, 19, 12, 18,
         83, 45, 32, 22, 127, 62, 76, 56, 5, 43,
-        26, 5, 6, 12, 5, 9, 81, 10, 73, 6, 4, 1
+        26, 5, 6, 12, 5, 9, 81, 10, 73, 6, 4
     ]
 
     base2_stock = [
-        3, 3, 2, 1, 20, 12, 0, 3, 7, 3,
+        0, 3, 3, 2, 1, 20, 12, 0, 3, 7, 3,
         0, 1, 11, 8, 12, 0, 4, 0, 2, 36,
         65, 33, 60, 40, 7, 4, 8, 5, 8, 8,
         17, 8, 4, 8, 79, 6, 33, 9, 9, 9,
         7, 3, 2, 7, 5, 10, 9, 7, 5, 2,
         3, 9, 5, 17, 7, 4, 28, 12, 7, 5,
-        4, 1
+        4
     ]
 
     s_ij = {}
