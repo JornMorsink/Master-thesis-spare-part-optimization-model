@@ -1,14 +1,7 @@
 import streamlit as st
 import pandas as pd
-from model import run_metric_model
-from model_VARI import run_metric_model_vari
-from model_VARI_solo import run_metric_model_vari_solo
-from model_VARI_new import run_metric_model_vari_new
-from Final_model import run_metric_model_final
 from Final_model_with_costs import run_metric_model_final_costs
-from model_VARI_soloV2 import run_metric_model_vari_solo_V2
-from model_VARI_convex import run_metric_model_vari_convex
-from model_current_sit import run_metric_model_current_sit
+
 # ---------------------------------------------------
 # PAGE TITLE
 # ---------------------------------------------------
@@ -56,7 +49,6 @@ if uploaded_file is not None:
             results["lambda_ij"][(i, j)] * results["WaitingTime_ij"].get((i, j), 0.0) * 365
             for (i, j) in results["lambda_ij"] if j != 0
         )
-        st.write(f"#### Total waiting time (waiting days/year): {total_waiting_days:.6f}")
         total_fill_rate = results.get("TotalAverageFillRate")
         st.write(f"#### Total Average Fill Rate: {total_fill_rate:.3%}"
                  if total_fill_rate is not None else "#### Total Average Fill Rate: N/A")
