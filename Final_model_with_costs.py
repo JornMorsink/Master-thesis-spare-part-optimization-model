@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="current"):
+def run_metric_model_final_costs(df_data, scenario="optimize"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -31,10 +31,10 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #demad fractions for locations j
     f_j = {
         0: 1,               #this is VSM
-        1: 0.2009,          #this is virtual hub in Rijssen
+        1: 0.1111,          #this is virtual hub in Rijssen
         2: 0.7991,          #this is VUSA
-        3: 0.0,          #this is the regional hub in UK
-        4: 0.0         #this is the regional hub in UAE
+        3: 0.0556,          #this is the regional hub in UK
+        4: 0.0342         #this is the regional hub in UAE
     }
 
     #Transportation lead time data:
@@ -341,8 +341,8 @@ def run_metric_model_final_costs(df_data, scenario="current"):
         return sum(ebo_exact(mu_i0[i], stock + k) for k in range(1, Q_i0[i] + 1)) / Q_i0[i]
 
     def depot_fill_rate(i, stock):
-        if stock <= 0:
-            return 0.0  # No physical depot inventory available for emergency shipments.
+        # Equation (4.13): 'stock' is the reorder point s_i0. The inventory position is
+        # uniform on s_i0+1, ..., s_i0+Q_i0, so s_i0 = 0 still gives a positive fill rate.
         return sum(poisson.cdf(stock + k - 1, mu_i0[i]) for k in range(1, Q_i0[i] + 1)) / Q_i0[i]
 
     for i in P:
@@ -408,13 +408,16 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #7. CALCULATE Waiting time REDUCTION
 #-------------------------------------------------------------------
 
-    # Waiting time per demand.
+    # Waiting time per demand, consistent with the objective:
+    # lambda_ij * W_ij = lambda_ij * theta_ij * E_j * w_i^c + EBO_ij^w
+    # 'ebo' is expected to be the criticality-weighted EBO (EBO_ij^w = w_i^c * EBO_ij).
     def waiting_time_per_demand(i, j, theta, ebo):
         demand = lambda_ij[(i, j)]
 
         if demand <= 0:
             return 0.0
-        return theta[(i, j)] * E_j[j] + ebo[(i, j)] / demand
+        w_c = group_weight(group_part[i])
+        return theta[(i, j)] * E_j[j] * w_c + ebo[(i, j)] / demand
 
     def evaluate_item_waiting_time(i, stock_levels):
         # Recalculate depot availability and all dependent base pipelines.
@@ -443,7 +446,9 @@ def run_metric_model_final_costs(df_data, scenario="current"):
             theta = stockout * depot_fill
             mu = demand * ((1 - theta) * regular_lead[j] + theta * E_j[j])
             ebo = ebo_exact(mu, stock_levels[j])
-            waiting[j] = theta * E_j[j] + group_weight(group_part[i]) * ebo / demand
+            # Objective: theta_ij * E_j * w_i^c + EBO_ij^w / lambda_ij  (per unit of demand)
+            w_c = group_weight(group_part[i])
+            waiting[j] = theta * E_j[j] * w_c + w_c * ebo / demand
 
         return waiting
 
@@ -794,4 +799,3 @@ def run_metric_model_final_costs(df_data, scenario="current"):
     print("-----------------------------\n")
 
     return results
-
