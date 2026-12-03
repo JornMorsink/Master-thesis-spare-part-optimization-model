@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="optimize"):
+def run_metric_model_final_costs(df_data, scenario="current"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -31,10 +31,10 @@ def run_metric_model_final_costs(df_data, scenario="optimize"):
 #demad fractions for locations j
     f_j = {
         0: 1,               #this is VSM
-        1: 0.1111,          #this is virtual hub in Rijssen
+        1: 0.2009,          #this is virtual hub in Rijssen
         2: 0.7991,          #this is VUSA
-        3: 0.0556,          #this is the regional hub in UK
-        4: 0.0342         #this is the regional hub in UAE
+        3: 0.0,          #this is the regional hub in UK
+        4: 0.0         #this is the regional hub in UAE
     }
 
     #Transportation lead time data:
@@ -107,9 +107,11 @@ def run_metric_model_final_costs(df_data, scenario="optimize"):
     Q_i0 = dict(zip(P, q_values.astype(int)))
 
     # Installed machines supported by each base (NOT the central depot).
-
-    # Check these counts against the installed-base data before using results.
-    N_j = {1: 26, 2: 187, 3: 13, 4: 8}
+    # Derived from f_j so that N_j always matches the network that is modelled:
+    # current situation / Situation 1 -> {1: 47, 2: 187, 3: 0, 4: 0}
+    # Situation 2                    -> {1: 26, 2: 187, 3: 13, 4: 8}
+    N_total = 234
+    N_j = {j: int(round(f_j[j] * N_total)) for j in (1, 2, 3, 4)}
 
     # Number of spare parts
     I = len(P)
@@ -677,10 +679,14 @@ def run_metric_model_final_costs(df_data, scenario="optimize"):
     SystemAvailability_j = {}
 
     for j, n_machines in N_j.items():
+        if n_machines <= 0:
+            continue  # Base not used in this network (e.g. UK/UAE in the current situation).
+
         availability = 1.0
 
         for i in P:
-            weighted_ebo = WeightedEBO_ij[(i, j)]
+            # Equation (4.3) uses the physical EBO_ij, not the criticality-weighted EBO.
+            physical_ebo = EBO_ij[(i, j)]
 
             emergency_pipeline = (
                 lambda_ij[(i, j)]
@@ -690,7 +696,7 @@ def run_metric_model_final_costs(df_data, scenario="optimize"):
 
             component_availability = max(
                 0.0,
-                1.0 - (weighted_ebo + emergency_pipeline)
+                1.0 - (physical_ebo + emergency_pipeline)
                 / (n_machines * Z_i[i])
             )
 
@@ -699,8 +705,8 @@ def run_metric_model_final_costs(df_data, scenario="optimize"):
         SystemAvailability_j[j] = availability
 
     TotalSystemAvailability = (
-        sum(N_j[j] * SystemAvailability_j[j] for j in N_j)
-        / sum(N_j.values())
+        sum(N_j[j] * SystemAvailability_j[j] for j in SystemAvailability_j)
+        / sum(N_j[j] for j in SystemAvailability_j)
     )
 
     TotalEBO_bases = sum(

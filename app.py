@@ -29,8 +29,9 @@ if uploaded_file is not None:
     # ---------------------------------------------------
     # RUN BUTTON
     # ---------------------------------------------------
+    scenario = st.selectbox("Scenario", ["current", "optimize", "toy"])
     if st.button("Run METRIC Calculation"):
-        results = run_metric_model_final_costs(df_data)
+        results = run_metric_model_final_costs(df_data, scenario=scenario)
         # ---------------------------------------------------
         # GENERAL RESULTS
         # ---------------------------------------------------
@@ -44,6 +45,7 @@ if uploaded_file is not None:
         st.write(f"#### Average emergency: {results['emergency']}")
         st.write(f"#### Average waiting time (years): {results['AverageWaitingTime']:.6f}")
         st.write(f"#### Average waiting time (days): {results['AverageWaitingTime_days']:.6f}")
+        st.write(f"#### Total system availability: {results['TotalSystemAvailability']:.3%}")
         # Total demand-weighted waiting days per year across customer-serving bases.
         total_waiting_days = sum(
             results["lambda_ij"][(i, j)] * results["WaitingTime_ij"].get((i, j), 0.0) * 365
