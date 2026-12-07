@@ -1,7 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="current"):
+def run_metric_model_final_costs(df_data, scenario="optimize"):
     if scenario not in ("optimize", "current", "toy"):
         raise ValueError(
             "scenario must be 'optimize', 'current' or 'toy'"
@@ -31,10 +31,10 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #demad fractions for locations j
     f_j = {
         0: 1,               #this is VSM
-        1: 0.2009,          #this is virtual hub in Rijssen
+        1: 0.1111,          #this is virtual hub in Rijssen
         2: 0.7991,          #this is VUSA
-        3: 0.0,          #this is the regional hub in UK
-        4: 0.0         #this is the regional hub in UAE
+        3: 0.0556,          #this is the regional hub in UK
+        4: 0.0342         #this is the regional hub in UAE
     }
 
     #Transportation lead time data:
@@ -160,14 +160,15 @@ def run_metric_model_final_costs(df_data, scenario="current"):
         group_part[i] = row["Group (1 most urgent)"]
 
     def group_weight(group):
+        # Criticality weights w_i^c (Table 5.4)
         if group == 1:
-            return 1   # 50% more important
+            return 1.0   # most critical
         elif group == 2:
-            return 0.8   # 30% more important
+            return 0.8
         elif group == 3:
-            return 0.6  # 15% more important
+            return 0.6
         elif group == 4:
-            return 0.4   # normal importance
+            return 0.4   # least critical
         else:
             return 0.4
 
@@ -467,42 +468,40 @@ def run_metric_model_final_costs(df_data, scenario="current"):
     # Equation (4.9): annual holding costs plus annual emergency shipment costs.
     h = 0.20
 
-    def item_emergency_cost(i, stock_levels):
-        depot_rate = lambda_ij[(i, 0)]
+    # Costs per location, consistent with the split cost formulation:
+    # c_i0^tot(s_i0)       = h c_i (s_i0 + Q_i0 / 2)
+    # c_ij^tot(s_i0, S_ij) = h c_i S_ij + lambda_ij theta_ij(s_i0, S_ij) c_j^em   (j = 1..J)
+    def depot_cost(i, s_i0):
+        return h * cost_part[i] * (s_i0 + Q_i0[i] / 2.0)
 
-        if depot_rate <= 0:
+    def base_emergency_cost(i, j, s_i0, S_ij):
+        depot_rate = lambda_ij[(i, 0)]
+        demand = lambda_ij[(i, j)]
+
+        if depot_rate <= 0 or demand <= 0:
             return 0.0
 
-        depot_backorders = depot_ebo(i, stock_levels[0])
-        depot_fill = depot_fill_rate(i, stock_levels[0])
-        total = 0.0
+        regular_lead = O_j[j] + depot_ebo(i, s_i0) / depot_rate
+        stockout = 1 - poisson.cdf(S_ij - 1, demand * regular_lead)
+        theta = stockout * depot_fill_rate(i, s_i0)
+        return demand * theta * c_em[j]
 
-        for j in L:
-            if j == 0:
-                continue
+    def base_cost(i, j, s_i0, S_ij):
+        return h * cost_part[i] * S_ij + base_emergency_cost(i, j, s_i0, S_ij)
 
-            demand = lambda_ij[(i, j)]
-
-            if demand <= 0:
-                continue
-
-            regular_lead = O_j[j] + depot_backorders / depot_rate
-            stockout = 1 - poisson.cdf(stock_levels[j] - 1, demand * regular_lead)
-            theta = stockout * depot_fill
-            total += demand * theta * c_em[j]
-
-        return total
-
-    def item_holding_cost(i, stock_levels):
-        return h * cost_part[i] * (sum(stock_levels[j] for j in L) + Q_i0[i] / 2.0)
-
+    # Total costs of item i = c_i0^tot + sum over the bases of c_ij^tot (Equation 4.9).
     def item_total_cost(i, stock_levels):
-        return item_holding_cost(i, stock_levels) + item_emergency_cost(i, stock_levels)
+        return depot_cost(i, stock_levels[0]) + sum(
+            base_cost(i, j, stock_levels[0], stock_levels[j]) for j in L if j != 0
+        )
 
     def cost_breakdown():
-        depot = sum(h * cost_part[i] * (s_ij[(i, 0)] + Q_i0[i] / 2.0) for i in P)
+        depot = sum(depot_cost(i, s_ij[(i, 0)]) for i in P)
         bases = sum(h * cost_part[i] * s_ij[(i, j)] for i in P for j in L if j != 0)
-        emergency = sum(item_emergency_cost(i, {j: s_ij[(i, j)] for j in L}) for i in P)
+        emergency = sum(
+            base_emergency_cost(i, j, s_ij[(i, 0)], s_ij[(i, j)])
+            for i in P for j in L if j != 0
+        )
         return depot, bases, emergency
 
     DepotHoldingCost, BaseHoldingCost, TotalEmergencyCost = cost_breakdown()
@@ -674,8 +673,8 @@ def run_metric_model_final_costs(df_data, scenario="current"):
         for j in L if j != 0
     }
 
-    # Sherbrooke METRIC system availability by base.
-    # A_j = product_i (1 - EBO_ij / (N_j * Z_i)) ** Z_i
+    # System availability by base, Equation (4.3):
+    # A_j = prod_i (1 - w_i^c (EBO_ij + lambda_ij theta_ij E_j) / (N_j Z_i)) ** Z_i
     SystemAvailability_j = {}
 
     for j, n_machines in N_j.items():
@@ -685,8 +684,7 @@ def run_metric_model_final_costs(df_data, scenario="current"):
         availability = 1.0
 
         for i in P:
-            # Equation (4.3) uses the physical EBO_ij, not the criticality-weighted EBO.
-            physical_ebo = EBO_ij[(i, j)]
+            w_c = group_weight(group_part[i])
 
             emergency_pipeline = (
                 lambda_ij[(i, j)]
@@ -694,10 +692,12 @@ def run_metric_model_final_costs(df_data, scenario="current"):
                 * E_j[j]
             )
 
+            # Criticality weight applied to both the backorders and the emergency pipeline.
+            weighted_unavailable = w_c * (EBO_ij[(i, j)] + emergency_pipeline)
+
             component_availability = max(
                 0.0,
-                1.0 - (physical_ebo + emergency_pipeline)
-                / (n_machines * Z_i[i])
+                1.0 - weighted_unavailable / (n_machines * Z_i[i])
             )
 
             availability *= component_availability ** Z_i[i]
