@@ -1,11 +1,7 @@
 from scipy.stats import poisson
 import pandas as pd
 
-def run_metric_model_final_costs(df_data, scenario="current"):
-    if scenario not in ("optimize", "current", "toy"):
-        raise ValueError(
-            "scenario must be 'optimize', 'current' or 'toy'"
-        )
+def run_metric_model_final_costs(df_data):
 #------------------------------------------------------------------
 #1. INITIALIZATION
 #-------------------------------------------------------------------
@@ -15,8 +11,33 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 
 #Initialize model parameters
 
+    # ---------------------------------------------------
+    # SETTINGS: choose the scenario and the budget here
+    # ---------------------------------------------------
+    # scenario:
+    #   "current"     : real data, current stock levels, no optimization
+    #   "optimize"    : real data, start from the starting values (Appendix D);
+    #                   the budget C must be at least the costs of the starting values
+    #   "sensitivity" : real data, start from zero stock (no starting values),
+    #                   so budgets below the costs of the starting values can be tested
+    #   "toy"         : toy data, start from zero stock
+    scenario = "optimize"
+
+    # network:
+    #   "current"     : VSM depot + virtual hub NL + VUSA (current situation and Situation 1)
+    #   "situation2"  : VSM depot + hubs NL, UK, UAE + VUSA (Situation 2)
+    network = "situation2"
+
     #budget constraint
-    C = 122080  # Annual budget for optimized scenarios; not enforced for baseline
+    C = 122080  # Annual budget for optimized scenarios; not enforced for "current"
+
+    if network not in ("current", "situation2"):
+        raise ValueError("network must be 'current' or 'situation2'")
+    if scenario not in ("optimize", "current", "toy", "sensitivity"):
+        raise ValueError(
+            "scenario must be 'optimize', 'current', 'toy' or 'sensitivity'"
+        )
+    OPTIMIZING = ("optimize", "toy", "sensitivity")
 
 #-------------------------------------------------------------------
 #2. LOAD INPUT DATA
@@ -28,14 +49,23 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 #Load right sheet:
     demand_df = df_data["Total inventory costs"]
 
-#demad fractions for locations j
-    f_j = {
-        0: 1,               #this is VSM
-        1: 0.2009,          #this is virtual hub in Rijssen
-        2: 0.7991,          #this is VUSA
-        3: 0.0,          #this is the regional hub in UK
-        4: 0.0         #this is the regional hub in UAE
-    }
+#demand fractions for locations j (Table 5.1 and Section 5.3.1)
+    if network == "current":
+        f_j = {
+            0: 1,               #this is VSM
+            1: 0.2009,          #virtual hub in Rijssen serves all customers outside North America
+            2: 0.7991,          #this is VUSA
+            3: 0,               #no regional hub in UK
+            4: 0                #no regional hub in UAE
+        }
+    else:
+        f_j = {
+            0: 1,               #this is VSM
+            1: 0.1111,          #this is virtual hub in Rijssen
+            2: 0.7991,          #this is VUSA
+            3: 0.0556,          #this is the regional hub in UK
+            4: 0.0342           #this is the regional hub in UAE
+        }
 
     #Transportation lead time data:
     O_j = {  
@@ -164,13 +194,13 @@ def run_metric_model_final_costs(df_data, scenario="current"):
         if group == 1:
             return 1.0   # most critical
         elif group == 2:
-            return 0.8
+            return 1
         elif group == 3:
-            return 0.6
+            return 1
         elif group == 4:
-            return 0.4   # least critical
+            return 1   # least critical
         else:
-            return 0.4
+            return 1
 
 #Assigning costs to the parts:
 
@@ -317,7 +347,8 @@ def run_metric_model_final_costs(df_data, scenario="current"):
             for j in L:
                 s_ij[(i, j)] = starting_values[idx][j]
 
-    elif scenario == "toy":
+    elif scenario in ("toy", "sensitivity"):
+        # No starting values: zero reorder points and zero base-stock levels.
         for i in P:
             for j in L:
                 s_ij[(i, j)] = 0
@@ -508,7 +539,17 @@ def run_metric_model_final_costs(df_data, scenario="current"):
     TotalHoldingCost = DepotHoldingCost + BaseHoldingCost
     TotalCost = TotalHoldingCost + TotalEmergencyCost
 
-    if scenario in ("optimize", "toy") and TotalCost > C + 1e-8:
+    StartingCost = TotalCost
+
+    # With starting values the start must already fit in the budget. In the
+    # sensitivity scenario (zero stock) the start may exceed the budget, because
+    # the start consists mainly of emergency costs that stock additions can reduce.
+    if scenario == "optimize" and TotalCost > C + 1e-8:
+        raise ValueError(
+            f"The budget C = EUR {C:,.2f} is lower than the costs of the starting values "
+            f"(EUR {TotalCost:,.2f}). Increase C, or use scenario = 'sensitivity' for lower budgets."
+        )
+    if scenario == "toy" and TotalCost > C + 1e-8:
         raise ValueError(f"Starting inventory violates annual cost budget: EUR {TotalCost:,.2f} > EUR {C:,.2f}")
 
     # Only the modified item's emergency fraction changes when one unit is added.
@@ -549,11 +590,11 @@ def run_metric_model_final_costs(df_data, scenario="current"):
             if reduction > 1e-12:
                 heapq.heappush(heap, (-efficiency, item_order[i], j, version, i))
 
-    if scenario in ("optimize", "toy"):
+    if scenario in OPTIMIZING:
         for i in P:
             update_item_candidates(i)
 
-    while heap and scenario in ("optimize", "toy"):
+    while heap and scenario in OPTIMIZING:
         deferred = []
         selected = None
 
@@ -565,7 +606,10 @@ def run_metric_model_final_costs(df_data, scenario="current"):
 
             marginal_cost = candidate_costs[(best_i, best_j)]
 
-            if TotalCost + marginal_cost > C + 1e-8:
+            # Additions that do not increase the costs are always allowed (they can
+            # only bring the total costs closer to the budget); other additions must
+            # keep the total costs within the budget.
+            if marginal_cost > 1e-12 and TotalCost + marginal_cost > C + 1e-8:
                 deferred.append((negative_eff, item_order[best_i], best_j, version, best_i))
                 continue
 
@@ -589,8 +633,14 @@ def run_metric_model_final_costs(df_data, scenario="current"):
     TotalHoldingCost = DepotHoldingCost + BaseHoldingCost
     TotalCost = TotalHoldingCost + TotalEmergencyCost
 
-    if scenario in ("optimize", "toy") and TotalCost > C + 1e-6:
+    BudgetFeasible = TotalCost <= C + 1e-6
+
+    if scenario in ("optimize", "toy") and not BudgetFeasible:
         raise RuntimeError("Optimized allocation violates Equation (4.9).")
+
+    if scenario == "sensitivity" and not BudgetFeasible:
+        print(f"WARNING: budget EUR {C:,.2f} cannot be met; lowest reachable total costs "
+              f"are EUR {TotalCost:,.2f} (starting costs with zero stock: EUR {StartingCost:,.2f}).")
 
     # Compute final values once, rather than after every inventory increment.
     mu_ij, theta_ij = compute_mu_ij()
@@ -773,8 +823,11 @@ def run_metric_model_final_costs(df_data, scenario="current"):
         "BaseHoldingCost": BaseHoldingCost,
         "TotalEmergencyCost": TotalEmergencyCost,
         "EmergencyCost_j": EmergencyCost_j,
-        "AnnualCostBudget": C if scenario in ("optimize", "toy") else None,
+        "AnnualCostBudget": C if scenario in OPTIMIZING else None,
+        "StartingCost": StartingCost,
+        "BudgetFeasible": BudgetFeasible if scenario in OPTIMIZING else None,
         "Scenario": scenario,
+        "Network": network,
         "InventoryValue": sum(s_ij[(i, j)] * cost_part[i] for i in P for j in L),
         "Z_i": Z_i,
         "Q_i0": Q_i0,

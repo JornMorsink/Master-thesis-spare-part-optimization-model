@@ -29,13 +29,25 @@ if uploaded_file is not None:
     # ---------------------------------------------------
     # RUN BUTTON
     # ---------------------------------------------------
-    scenario = st.selectbox("Scenario", ["current", "optimize", "toy"])
+    # The scenario and the budget are set in Final_model_with_costs.py
     if st.button("Run METRIC Calculation"):
-        results = run_metric_model_final_costs(df_data, scenario=scenario)
+        try:
+            results = run_metric_model_final_costs(df_data)
+        except ValueError as error:
+            st.error(str(error))
+            st.stop()
         # ---------------------------------------------------
         # GENERAL RESULTS
         # ---------------------------------------------------
         st.header("Results")
+        st.write(f"#### Scenario: {results['Scenario']} (network: {results['Network']})")
+        if results["AnnualCostBudget"] is not None:
+            st.write(f"#### Budget: EUR {results['AnnualCostBudget']:,.2f}")
+        if results.get("BudgetFeasible") is False:
+            st.warning(
+                f"The budget cannot be met. The lowest reachable total costs are "
+                f"EUR {results['TotalCost']:,.2f}."
+            )
         st.write(f"#### Number of spare parts: {results['I']}")
         st.write(f"#### Number of locations: {results['J']}")
         st.write(f"#### Lead time: {results['O_j']}")
