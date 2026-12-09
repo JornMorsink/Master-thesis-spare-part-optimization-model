@@ -29,7 +29,7 @@ def run_metric_model_final_costs(df_data):
     network = "situation2"
 
     #budget constraint
-    C = 122080  # Annual budget for optimized scenarios; not enforced for "current"
+    C = 61040  # Annual budget for optimized scenarios; not enforced for "current"
 
     if network not in ("current", "situation2"):
         raise ValueError("network must be 'current' or 'situation2'")
@@ -103,8 +103,12 @@ def run_metric_model_final_costs(df_data):
     # Remove spaces from column names
     part_df.columns = part_df.columns.str.strip()
 
-    # Remove empty rows
+    # Remove empty rows (e.g. blank or formatted rows below the data in Excel)
     part_df = part_df.dropna(subset=["Material description"])
+
+    # Use the cleaned sheet everywhere, so empty rows can never create a "nan" item
+    cost_df = part_df
+    demand_df = part_df
 
     # Define spare part set
     P = part_df["Material description"].tolist()
@@ -194,13 +198,13 @@ def run_metric_model_final_costs(df_data):
         if group == 1:
             return 1.0   # most critical
         elif group == 2:
-            return 1
+            return 0.8
         elif group == 3:
-            return 1
+            return 0.6
         elif group == 4:
-            return 1   # least critical
+            return 0.4   # least critical
         else:
-            return 1
+            return 0.4
 
 #Assigning costs to the parts:
 
