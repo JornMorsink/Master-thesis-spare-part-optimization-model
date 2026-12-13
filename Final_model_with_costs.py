@@ -21,7 +21,7 @@ def run_metric_model_final_costs(df_data):
     #   "sensitivity" : real data, start from zero stock (no starting values),
     #                   so budgets below the costs of the starting values can be tested
     #   "toy"         : toy data, start from zero stock
-    scenario = "sensitivity"
+    scenario = "optimize"
 
     # network:
     #   "current"     : VSM depot + virtual hub NL + VUSA (current situation and Situation 1)
@@ -29,7 +29,7 @@ def run_metric_model_final_costs(df_data):
     network = "situation2"
 
     #budget constraint
-    C = 27000  # Annual budget for optimized scenarios; not enforced for "current"
+    C = 122080  # Annual budget for optimized scenarios; not enforced for "current"
 
     if network not in ("current", "situation2"):
         raise ValueError("network must be 'current' or 'situation2'")
